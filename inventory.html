@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+        <div>
+            <h2 class="mb-1">Inventory Records</h2>
+            <small class="text-muted">{{ inventory|length }} items</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-danger delete-all-btn" data-target-url="/truncate/inventory">
+                <i class="bi bi-trash"></i> Delete All
+            </button>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+                <i class="bi bi-plus-circle"></i> Add Stock
+            </button>
+        </div>
+    </div>
+
+    <div class="row g-2 mt-3">
+        <div class="col-sm-6 col-md-4">
+            <input id="searchInput" class="form-control" placeholder="Search inventory...">
+        </div>
+        <div class="col-sm-6 col-md-4">
+            <select id="sortSelect" class="form-select">
+                <option value="id_asc">Sort by ID ↑</option>
+                <option value="id_desc">Sort by ID ↓</option>
+                <option value="name_asc">Sort by Product A-Z</option>
+                <option value="name_desc">Sort by Product Z-A</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="inventoryTable">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Product</th>
+                    <th>Qty</th>
+                    <th>Last Updated</th>
+                    <th>Warehouse</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in inventory %}
+                <tr class="{% if i[2] <= i[6] %}table-danger{% endif %}">
+                    <td>{{ i[0] }}</td>
+                    <td><span class="truncate" title="{{ i[1] }}">{{ i[1] }}</span></td>
+                    <td>
+                        {{ i[2] }}
+                        {% if i[2] <= i[6] %} <span class="badge badge-low-stock ms-2">LOW STOCK</span>
+                            {% endif %}
+                    </td>
+                    <td>{{ i[3] }}</td>
+                    <td><span class="truncate" title="{{ i[4] }}">{{ i[4] }}</span></td>
+                    <td class="text-nowrap">
+                        <button class="btn btn-sm btn-outline-primary viewBtn" type="button" data-id="{{ i[0] }}"
+                            data-product="{{ i[1] }}" data-qty="{{ i[2] }}" data-updated="{{ i[3] }}"
+                            data-warehouse="{{ i[4] }}" data-reorder="{{ i[6] }}" data-bs-toggle="modal"
+                            data-bs-target="#viewModal" title="View">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary editBtn" type="button" data-id="{{ i[0] }}"
+                            data-product="{{ i[1] }}" data-qty="{{ i[2] }}" data-warehouse="{{ i[4] }}"
+                            data-bs-toggle="modal" data-bs-target="#editModal" title="Edit">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <a href="/delete_inventory/{{ i[0] }}" class="btn btn-sm btn-outline-danger"
+                            onclick="return confirm('Delete this inventory record?')" title="Delete">
+                            <i class="bi bi-trash"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="/add_inventory" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Inventory</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Product</label>
+                        <select name="product_id" class="form-select" required>
+                            <option value="" selected disabled>Select product</option>
+                            {% for p in products %}
+                            <option value="{{ p[0] }}">{{ p[1] }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity</label>
+                        <input name="quantity_on_hand" type="number" min="0" class="form-control" placeholder="Quantity"
+                            required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Warehouse</label>
+                        <input name="warehouse_location" class="form-control" placeholder="Warehouse" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Inventory</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="/update_inventory" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Inventory</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="edit_id">
+                    <div class="mb-3">
+                        <label class="form-label">Product</label>
+                        <input name="product_name" id="edit_product" class="form-control" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity</label>
+                        <input name="quantity_on_hand" id="edit_qty" type="number" min="0" class="form-control"
+                            required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Warehouse</label>
+                        <input name="warehouse_location" id="edit_warehouse" class="form-control" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Inventory</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="viewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Inventory Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="card border-0 shadow-sm p-3">
+                    <div class="mb-2"><strong>ID:</strong> <span id="view_id"></span></div>
+                    <div class="mb-2"><strong>Product:</strong> <span id="view_product"></span></div>
+                    <div class="mb-2"><strong>Quantity:</strong> <span id="view_qty"></span></div>
+                    <div class="mb-2"><strong>Reorder Level:</strong> <span id="view_reorder"></span></div>
+                    <div class="mb-2"><strong>Last Updated:</strong> <span id="view_updated"></span></div>
+                    <div class="mb-2"><strong>Warehouse:</strong> <span id="view_warehouse"></span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const tableId = 'inventoryTable';
+        const searchInput = document.getElementById('searchInput');
+        const sortSelect = document.getElementById('sortSelect');
+
+        searchInput.addEventListener('keyup', function () {
+            const value = this.value.toLowerCase();
+            document.querySelectorAll(`#${tableId} tbody tr`).forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
+            });
+        });
+
+        sortSelect.addEventListener('change', function () {
+            const value = this.value;
+            if (value === 'id_asc') sortTable(tableId, 0, true);
+            if (value === 'id_desc') sortTable(tableId, 0, false);
+            if (value === 'name_asc') sortTable(tableId, 1, true);
+            if (value === 'name_desc') sortTable(tableId, 1, false);
+        });
+
+        document.querySelectorAll('.editBtn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                document.getElementById('edit_id').value = this.dataset.id;
+                document.getElementById('edit_product').value = this.dataset.product;
+                document.getElementById('edit_qty').value = this.dataset.qty;
+                document.getElementById('edit_warehouse').value = this.dataset.warehouse;
+            });
+        });
+
+        document.querySelectorAll('.viewBtn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                document.getElementById('view_id').textContent = this.dataset.id;
+                document.getElementById('view_product').textContent = this.dataset.product;
+                document.getElementById('view_qty').textContent = this.dataset.qty;
+                document.getElementById('view_reorder').textContent = this.dataset.reorder;
+                document.getElementById('view_updated').textContent = this.dataset.updated;
+                document.getElementById('view_warehouse').textContent = this.dataset.warehouse;
+            });
+        });
+    });
+</script>
+
+{% endblock %}

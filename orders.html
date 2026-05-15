@@ -1,0 +1,514 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+        <div>
+            <h2 class="mb-1">Sales Orders</h2>
+            <small class="text-muted">{{ orders|length }} orders</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-danger delete-all-btn" data-target-url="/truncate/orders">
+                <i class="bi bi-trash"></i> Delete All
+            </button>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+                <i class="bi bi-plus-circle"></i> Add Order
+            </button>
+        </div>
+    </div>
+
+    <div class="row g-2 mt-3">
+        <div class="col-sm-6 col-md-4">
+            <input id="searchInput" class="form-control" placeholder="Search orders...">
+        </div>
+        <div class="col-sm-6 col-md-4">
+            <select id="sortSelect" class="form-select">
+                <option value="id_asc">Sort by ID ↑</option>
+                <option value="id_desc">Sort by ID ↓</option>
+                <option value="name_asc">Sort by Customer A-Z</option>
+                <option value="name_desc">Sort by Customer Z-A</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="ordersTable">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Customer</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Total</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in orders %}
+                <tr>
+                    <td>{{ o[0] }}</td>
+                    <td><span class="truncate" title="{{ o[1] }} {{ o[2] }}">{{ o[1] }} {{ o[2] }}</span></td>
+                    <td>{{ o[3] }}</td>
+                    <td>
+                        {% if o[4] == 'Pending' or o[4] == 'Pending Payment' %}
+                            <span class="badge bg-warning text-dark">Pending Payment</span>
+                        {% elif o[4] == 'Processing' %}
+                            <span class="badge bg-info text-dark">Processing</span>
+                        {% elif o[4] == 'Shipped' %}
+                            <span class="badge bg-primary">Shipped</span>
+                        {% elif o[4] == 'Delivered' %}
+                            <span class="badge bg-success">Delivered</span>
+                        {% elif o[4] == 'Cancelled' %}
+                            <span class="badge bg-danger">Cancelled</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ o[4] }}</span>
+                        {% endif %}
+                    </td>
+                    <td>₱{{ "%.2f"|format(o[5]) }}</td>
+                    <td class="text-nowrap">
+                        <button class="btn btn-sm btn-outline-primary viewOrderBtn" type="button"
+                            data-order-id="{{ o[0] }}"
+                            data-bs-toggle="modal"
+                            data-bs-target="#viewOrderModal"
+                            title="View">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary editBtn" type="button"
+                            data-id="{{ o[0] }}"
+                            data-customer="{{ o[6] }}"
+                            data-date="{{ o[3] }}"
+                            data-status="{{ o[4] }}"
+                            data-total="{{ o[5] }}"
+                            data-bs-toggle="modal"
+                            data-bs-target="#editModal"
+                            title="Edit">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <a href="/delete_order/{{ o[0] }}" class="btn btn-sm btn-outline-danger"
+                           onclick="return confirm('Delete this order?')"
+                           title="Delete">
+                            <i class="bi bi-trash"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <form action="/add_order" method="POST" id="orderForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Order</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Customer</label>
+                            <select name="customer_id" class="form-select" required>
+                                <option value="" selected disabled>Select Customer</option>
+                                {% for c in customers %}
+                                <option value="{{ c[0] }}">{{ c[1] }} {{ c[2] }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">Order Date</label>
+                            <input type="date" name="order_date" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">Status</label>
+                            <select name="status" class="form-select" required>
+                                <option>Pending</option>
+                                <option>Processing</option>
+                                <option>Shipped</option>
+                                <option>Delivered</option>
+                                <option>Cancelled</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">Order Items</h6>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="addLineBtn">
+                            <i class="bi bi-plus"></i> Add Item
+                        </button>
+                    </div>
+                    <div id="orderLines" class="row g-3"></div>
+
+                    <div class="d-flex justify-content-end align-items-center gap-3 mt-3">
+                        <div class="fw-semibold">Order Total:</div>
+                        <div class="fs-5 text-primary">₱<span id="orderTotal">0.00</span></div>
+                    </div>
+                    <input type="hidden" name="total_amount" id="total_amount">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+
+            <form action="/update_order" method="POST" id="editOrderForm">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Order</h5>
+                    <button type="button" class="btn-close"
+                        data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <input type="hidden" name="id" id="edit_id">
+
+                    <div class="row g-3 mb-3">
+
+                        <div class="col-md-6">
+                            <label class="form-label">Customer</label>
+
+                            <select name="customer_id"
+                                id="edit_customer"
+                                class="form-select"
+                                required>
+
+                                {% for c in customers %}
+                                <option value="{{ c[0] }}">
+                                    {{ c[1] }} {{ c[2] }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label">Order Date</label>
+
+                            <input type="date"
+                                name="order_date"
+                                id="edit_date"
+                                class="form-control"
+                                required>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label">Status</label>
+
+                            <select name="status"
+                                id="edit_status"
+                                class="form-select"
+                                required>
+
+                                <option>Pending</option>
+                                <option>Processing</option>
+                                <option>Shipped</option>
+                                <option>Delivered</option>
+                                <option>Cancelled</option>
+
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <div class="mb-3 d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">Order Items</h6>
+
+                        <button type="button"
+                            class="btn btn-sm btn-outline-primary"
+                            id="editAddLineBtn">
+
+                            <i class="bi bi-plus"></i>
+                            Add Item
+                        </button>
+                    </div>
+
+                    <div id="editOrderLines" class="row g-3"></div>
+
+                    <div class="d-flex justify-content-end align-items-center gap-3 mt-3">
+                        <div class="fw-semibold">Order Total:</div>
+
+                        <div class="fs-5 text-primary">
+                            ₱<span id="editOrderTotal">0.00</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+
+                        Cancel
+                    </button>
+
+                    <button type="submit"
+                        class="btn btn-primary">
+
+                        Update Order
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="viewOrderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Order Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row gy-3">
+                    <div class="col-md-6">
+                        <div class="card border-0 shadow-sm p-3">
+                            <div class="mb-2"><strong>Order ID:</strong> <span id="orderViewId"></span></div>
+                            <div class="mb-2"><strong>Customer:</strong> <span id="orderViewCustomer"></span></div>
+                            <div class="mb-2"><strong>Order Date:</strong> <span id="orderViewDate"></span></div>
+                            <div class="mb-2"><strong>Status:</strong> <span id="orderViewStatus"></span></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card border-0 shadow-sm p-3">
+                            <div class="mb-2"><strong>Subtotal:</strong> ₱<span id="orderViewSubtotal"></span></div>
+                            <div class="mb-2"><strong>Grand Total:</strong> ₱<span id="orderViewTotal"></span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <h6>Items Ordered</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered mb-0" id="orderItemsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Product Name</th>
+                                    <th>Quantity</th>
+                                    <th>Unit Price</th>
+                                    <th>Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const tableId = 'ordersTable';
+        const searchInput = document.getElementById('searchInput');
+        const sortSelect = document.getElementById('sortSelect');
+        const orderLines = document.getElementById('orderLines');
+        const editOrderLines = document.getElementById('editOrderLines');
+        const addLineBtn = document.getElementById('addLineBtn');
+        const editAddLineBtn = document.getElementById('editAddLineBtn');
+        const orderTotal = document.getElementById('orderTotal');
+        const editOrderTotal = document.getElementById('editOrderTotal');
+        const totalAmountInput = document.getElementById('total_amount');
+
+        const productOptions = `
+            {% for p in products %}
+                <option value="{{ p[0] }}" data-price="{{ p[2] }}" data-stock="{{ p[3] }}">{{ p[1] }} • ₱{{ "%.2f"|format(p[2]) }} • Stock: {{ p[3] }}</option>
+            {% endfor %}
+        `;
+
+        const createOrderRow = (container, totalDisplay, hiddenInput, selectedProduct = '', quantity = 1) => {
+            const row = document.createElement('div');
+            row.className = 'row gy-3 align-items-end border-bottom pb-3 mb-3';
+            row.innerHTML = `
+                <div class="col-12 col-md-5">
+                    <label class="form-label">Product</label>
+                    <select name="product_id[]" class="form-select productSelect" required>
+                        <option value="" selected disabled>Select product</option>
+                        ${productOptions}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Qty</label>
+                    <input name="quantity[]" type="number" min="1" value="${quantity}" class="form-control quantityInput" required>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Unit Price</label>
+                    <input type="text" class="form-control unitPriceDisplay" readonly>
+                    <input name="unit_price[]" type="hidden" class="unitPriceInput">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Amount</label>
+                    <input type="text" class="form-control amountInput" readonly value="₱0.00">
+                </div>
+                <div class="col-6 col-md-1 text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm removeLineBtn" title="Remove item">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            `;
+            container.appendChild(row);
+            const select = row.querySelector('.productSelect');
+            const updateLine = attachLineEvents(row, container, totalDisplay, hiddenInput);
+            if (selectedProduct) {
+                select.value = selectedProduct;
+                updateLine();
+            } else {
+                recalculateTotal(container, totalDisplay, hiddenInput);
+            }
+        };
+
+        const attachLineEvents = (row, container, totalDisplay, hiddenInput) => {
+            const select = row.querySelector('.productSelect');
+            const qtyInput = row.querySelector('.quantityInput');
+            const priceInput = row.querySelector('.unitPriceInput');
+            const priceDisplay = row.querySelector('.unitPriceDisplay');
+            const amountInput = row.querySelector('.amountInput');
+            const removeBtn = row.querySelector('.removeLineBtn');
+
+            const updateLine = () => {
+                const selected = select.selectedOptions[0];
+                const price = parseFloat(selected?.dataset?.price || 0);
+                const qty = parseInt(qtyInput.value || 0);
+                priceDisplay.value = price ? `₱${price.toFixed(2)}` : '';
+                priceInput.value = price ? price.toFixed(2) : '';
+                amountInput.value = `₱${(price * qty).toFixed(2)}`;
+                recalculateTotal(container, totalDisplay, hiddenInput);
+            };
+
+            select.addEventListener('change', () => {
+                updateLine();
+            });
+
+            qtyInput.addEventListener('input', () => {
+                const qty = parseInt(qtyInput.value || 0);
+                const selected = select.selectedOptions[0];
+                const stock = parseInt(selected?.dataset?.stock || 0);
+                if (qty > stock) {
+                    qtyInput.setCustomValidity('Insufficient stock available.');
+                } else {
+                    qtyInput.setCustomValidity('');
+                }
+                updateLine();
+            });
+
+            removeBtn.addEventListener('click', () => {
+                row.remove();
+                recalculateTotal(container, totalDisplay, hiddenInput);
+            });
+
+            return updateLine;
+        };
+
+        const recalculateTotal = (container, totalDisplay, hiddenInput) => {
+            let total = 0;
+            container.querySelectorAll('.amountInput').forEach(input => {
+                const value = parseFloat(input.value.replace(/[^0-9.-]+/g, '')) || 0;
+                total += value;
+            });
+            totalDisplay.textContent = total.toFixed(2);
+            if (hiddenInput) {
+                hiddenInput.value = total.toFixed(2);
+            }
+        };
+
+        addLineBtn.addEventListener('click', () => createOrderRow(orderLines, orderTotal, totalAmountInput));
+        editAddLineBtn.addEventListener('click', () => createOrderRow(editOrderLines, editOrderTotal));
+
+        const addModal = document.getElementById('addModal');
+        if (addModal) {
+            addModal.addEventListener('shown.bs.modal', () => {
+                orderLines.innerHTML = '';
+                createOrderRow(orderLines, orderTotal, totalAmountInput);
+            });
+        }
+
+        createOrderRow(orderLines, orderTotal, totalAmountInput);
+
+        searchInput.addEventListener('keyup', function () {
+            const value = this.value.toLowerCase();
+            document.querySelectorAll(`#${tableId} tbody tr`).forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(value) ? '' : 'none';
+            });
+        });
+
+        sortSelect.addEventListener('change', function () {
+            const value = this.value;
+            if (value === 'id_asc') sortTable(tableId, 0, true);
+            if (value === 'id_desc') sortTable(tableId, 0, false);
+            if (value === 'name_asc') sortTable(tableId, 1, true);
+            if (value === 'name_desc') sortTable(tableId, 1, false);
+        });
+
+        document.querySelectorAll('.editBtn').forEach(btn => {
+            btn.addEventListener('click', async function () {
+                const orderId = this.dataset.id;
+                const response = await fetch(`/view_order/${orderId}`);
+                if (!response.ok) {
+                    return;
+                }
+                const data = await response.json();
+                document.getElementById('edit_id').value = data.order.order_id;
+                document.getElementById('edit_customer').value = data.order.customer_name;
+                document.getElementById('edit_date').value = data.order.order_date;
+                document.getElementById('edit_status').value = data.order.status;
+                editOrderLines.innerHTML = '';
+                if (data.items.length === 0) {
+                    createOrderRow(editOrderLines, editOrderTotal);
+                } else {
+                    data.items.forEach(item => {
+                        createOrderRow(editOrderLines, editOrderTotal, null, item.product_id, item.quantity);
+                    });
+                }
+            });
+        });
+
+        document.querySelectorAll('.viewOrderBtn').forEach(btn => {
+            btn.addEventListener('click', async function () {
+                const orderId = this.dataset.orderId;
+                const response = await fetch(`/view_order/${orderId}`);
+                if (!response.ok) {
+                    return;
+                }
+                const data = await response.json();
+                document.getElementById('orderViewId').textContent = data.order.order_id;
+                document.getElementById('orderViewCustomer').textContent = data.order.customer_name;
+                document.getElementById('orderViewDate').textContent = data.order.order_date;
+                document.getElementById('orderViewStatus').textContent = data.order.status;
+                document.getElementById('orderViewSubtotal').textContent = data.order.total_amount.toFixed(2);
+                document.getElementById('orderViewTotal').textContent = data.order.total_amount.toFixed(2);
+
+                const tbody = document.querySelector('#orderItemsTable tbody');
+                tbody.innerHTML = '';
+                data.items.forEach(item => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${item.product_name}</td>
+                        <td>${item.quantity}</td>
+                        <td>₱${parseFloat(item.unit_price).toFixed(2)}</td>
+                        <td>₱${parseFloat(item.amount).toFixed(2)}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            });
+        });
+    });
+</script>
+
+{% endblock %}

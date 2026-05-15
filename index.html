@@ -1,0 +1,368 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h1 class="mb-4 fw-bold">Dashboard</h1>
+
+<!-- TOP ANALYTICS -->
+<div class="row g-4 mb-4">
+
+    <!-- PRODUCTS -->
+    <div class="col-md-3">
+        <a href="{{ url_for('products') }}" style="text-decoration:none;">
+            <div class="card shadow border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Products</h6>
+                    <h2 class="fw-bold text-primary">{{ total_products }}</h2>
+                    <small class="text-muted">Active inventory items</small>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- CUSTOMERS -->
+    <div class="col-md-3">
+        <a href="{{ url_for('customers') }}" style="text-decoration:none;">
+            <div class="card shadow border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Customers</h6>
+                    <h2 class="fw-bold text-success">{{ total_customers }}</h2>
+                    <small class="text-muted">Registered buyers</small>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- ORDERS -->
+    <div class="col-md-3">
+        <a href="{{ url_for('orders') }}" style="text-decoration:none;">
+            <div class="card shadow border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Sales Orders</h6>
+                    <h2 class="fw-bold text-warning">{{ total_orders }}</h2>
+                    <small class="text-muted">Total processed orders</small>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- SUPPLIERS -->
+    <div class="col-md-3">
+        <a href="{{ url_for('suppliers') }}" style="text-decoration:none;">
+            <div class="card shadow border-0 h-100">
+                <div class="card-body">
+                    <h6 class="text-muted">Suppliers</h6>
+                    <h2 class="fw-bold text-danger">{{ total_suppliers }}</h2>
+                    <small class="text-muted">Active suppliers</small>
+                </div>
+            </div>
+        </a>
+    </div>
+
+</div>
+
+<!-- SECOND ROW -->
+<div class="row g-4">
+
+    <!-- LOW STOCK -->
+    <div class="col-md-6">
+        <div class="card shadow border-0 h-100">
+            <div class="card-body">
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">
+                        Low Stock Alerts
+                    </h4>
+
+                    <span class="badge bg-danger fs-6">
+                        {{ low_stock_count }}
+                    </span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Product</th>
+                                <th>Stock</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% if low_stock %}
+
+                                {% for item in low_stock %}
+                                <tr>
+
+                                    <td>{{ item[0] }}</td>
+
+                                    <td>
+                                        <strong>{{ item[1] }}</strong>
+                                    </td>
+
+                                    <td>
+
+                                        {% if item[1] < 5 %}
+
+                                            <span class="badge bg-danger">
+                                                Critical
+                                            </span>
+
+                                        {% elif item[1] >= 5 and item[1] < 10 %}
+
+                                            <span class="badge bg-warning text-dark">
+                                                Warning
+                                            </span>
+
+                                        {% elif item[1] < 45 %}
+
+                                            <span class="badge bg-info text-dark">
+                                                Low
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="badge bg-success">
+                                                Good
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+                                </tr>
+                                {% endfor %}
+
+                            {% else %}
+
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted py-4">
+                                        No low stock products at this time.
+                                    </td>
+                                </tr>
+
+                            {% endif %}
+
+                        </tbody>
+
+                    </table>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- STOCK CHART -->
+    <div class="col-md-6">
+        <div class="card shadow border-0 h-100">
+            <div class="card-body">
+
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h4 class="mb-0">Stock Levels by Product</h4>
+                        <small class="text-muted">
+                            Current inventory overview
+                        </small>
+                    </div>
+                </div>
+
+                <div style="height: 340px;">
+                    <canvas id="stockChart"></canvas>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- RECENT ORDERS -->
+<div class="row mt-4">
+
+    <div class="col-md-12">
+
+        <div class="card shadow border-0">
+
+            <div class="card-body">
+
+                <h4 class="mb-3">
+                    Recent System Activity
+                </h4>
+
+                <div class="table-responsive">
+
+                    <table class="table table-striped align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Status</th>
+                                <th>Total Amount</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for order in recent_orders %}
+                            <tr>
+
+                                <td>
+                                    <strong>#{{ order[0] }}</strong>
+                                </td>
+
+                                <td>
+
+                                    {% if order[1] == 'Delivered' %}
+
+                                        <span class="badge bg-success">
+                                            Delivered
+                                        </span>
+
+                                    {% elif order[1] == 'Pending' %}
+
+                                        <span class="badge bg-warning text-dark">
+                                            Pending
+                                        </span>
+
+                                    {% elif order[1] == 'Cancelled' %}
+
+                                        <span class="badge bg-danger">
+                                            Cancelled
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-primary">
+                                            {{ order[1] }}
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                                <td>
+                                    ₱{{ "%.2f"|format(order[2]) }}
+                                </td>
+
+                                <td>
+                                    {{ order[3] }}
+                                </td>
+
+                            </tr>
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- CHART JS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+    const stockLabels = [
+        {% for item in stock_levels %}
+            "{{ item[0] }}",
+        {% endfor %}
+    ];
+
+    const stockValues = [
+        {% for item in stock_levels %}
+            {{ item[1] }},
+        {% endfor %}
+    ];
+
+    const ctx = document.getElementById('stockChart');
+
+    new Chart(ctx, {
+
+        type: 'bar',
+
+        data: {
+            labels: stockLabels,
+            datasets: [{
+                label: 'Stock Quantity',
+                data: stockValues,
+                backgroundColor: [
+                    '#6366f1',
+                    '#818cf8',
+                    '#4f46e5',
+                    '#93c5fd',
+                    '#60a5fa',
+                    '#a5b4fc'
+                ],
+                borderRadius: 8,
+                borderSkipped: false,
+                barPercentage: 1.0,
+                categoryPercentage: 1.0,
+                maxBarThickness: 40
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    backgroundColor: '#111827',
+                    titleColor: '#ffffff',
+                    bodyColor: '#ffffff',
+                    padding: 12,
+                    callbacks: {
+                        title: function(context) {
+                            return context[0].label;
+                        },
+                        label: function(context) {
+                            return 'Stocks: ' + context.raw;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: {
+                        display: false,
+                        drawBorder: false
+                    },
+                    ticks: {
+                        display: false
+                    }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: {
+                        display: false,
+                        drawBorder: false
+                    },
+                    ticks: {
+                        display: false
+                    }
+                }
+            },
+            animation: {
+                duration: 1200
+            }
+        }
+
+    });
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,175 @@
+{% extends 'base.html' %} {% block content %} <h2>Advanced Reports Module</h2> <!-- Report 1: Expensive Products -->
+<div class="card p-4 mb-4">
+    <h4>Report 1: Expensive Products (Price > 1000)</h4>
+    <p class="text-muted">Simple WHERE condition with single table</p> {% if expensive_products %} <div
+        class="table-responsive">
+        <table class="table table-striped">
+            <thead class="table-light">
+                <tr>
+                    <th>Product Name</th>
+                    <th>Unit Price</th>
+                </tr>
+            </thead>
+            <tbody> {% for p in expensive_products %} <tr>
+                    <td>{{ p[0] }}</td>
+                    <td>₱{{ "%.2f"|format(p[1]) }}</td>
+                </tr> {% endfor %} </tbody>
+        </table>
+    </div> {% else %} <div class="alert alert-info">No products found</div> {% endif %}
+</div> <!-- Report 2: UNION Query -->
+<div class="card p-4 mb-4 border-success">
+    <h4>Report 2: Products from Electronics OR Gym (UNION)</h4>
+    <p class="text-muted">Combines results from two separate queries using UNION operator</p> {% if union_report %} <div
+        class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead class="table-light">
+                <tr>
+                    <th>Product ID</th>
+                    <th>Product Name</th>
+                    <th>Category</th>
+                    <th>Unit Price</th>
+                </tr>
+            </thead>
+            <tbody> {% for p in union_report %} <tr>
+                    <td>{{ p[0] }}</td>
+                    <td>{{ p[1] }}</td>
+                    <td>{{ p[2] }}</td>
+                    <td>₱{{ "%.2f"|format(p[3]) }}</td>
+                </tr> {% endfor %} </tbody>
+        </table>
+    </div> {% else %} <div class="alert alert-info">No products found</div> {% endif %}
+</div> <!-- Report 3: DIFFERENCE Query -->
+<div class="card p-4 mb-4 border-warning">
+    <h4>Report 3: Electronics Products Never Ordered (DIFFERENCE / NOT IN)</h4>
+    <p class="text-muted">Shows products in one set that don't exist in another using DIFFERENCE (NOT IN)</p> {% if
+    difference_report %} <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead class="table-light">
+                <tr>
+                    <th>Product ID</th>
+                    <th>Product Name</th>
+                    <th>Category</th>
+                    <th>Unit Price</th>
+                    <th>Current Stock</th>
+                </tr>
+            </thead>
+            <tbody> {% for p in difference_report %} <tr>
+                    <td>{{ p[0] }}</td>
+                    <td>{{ p[1] }}</td>
+                    <td>{{ p[2] }}</td>
+                    <td>₱{{ "%.2f"|format(p[3]) }}</td>
+                    <td>{{ p[4] }} units</td>
+                </tr> {% endfor %} </tbody>
+        </table>
+    </div>
+    <div class="alert alert-warning mt-2"> <strong>Total Products Never Ordered:</strong> {{ difference_report|length }}
+    </div> {% else %} <div class="alert alert-info">No products found</div> {% endif %}
+</div> <!-- Report 4: Low Stock Alert -->
+<div class="card p-4 mb-4 border-danger">
+    <h4>Report 4: Low Stock Alert (Complex AND Condition)</h4>
+    <p class="text-muted">
+        Combines multiple conditions: quantity < reorder level with 1.5x multiplier </p>
+
+            {% if low_stock_report %}
+
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Product ID</th>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Reorder Level</th>
+                            <th>Current Stock</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for p in low_stock_report %}
+                        <tr class="
+                    {% if p[4] <= 3 %}table-danger
+                    {% elif p[4] <= 7 %}table-warning
+                    {% endif %}
+                ">
+
+                            <td>{{ p[0] }}</td>
+                            <td>{{ p[1] }}</td>
+                            <td>{{ p[2] }}</td>
+                            <td>{{ p[3] }} units</td>
+                            <td>{{ p[4] }} units</td>
+
+                            <td>
+                                {% if p[4] <= 3 %} <span class="badge bg-danger">Critical</span>
+
+                                    {% elif p[4] <= 7 %} <span class="badge bg-warning text-dark">Warning</span>
+
+                                        {% elif p[4] <= 20 %} <span class="badge bg-info">Low</span>
+
+                                            {% else %}
+                                            <span class="badge bg-success">High</span>
+                                            {% endif %}
+                            </td>
+
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+            {% else %}
+            <div class="alert alert-success">
+                All products have sufficient stock!
+            </div>
+            {% endif %}
+
+</div> <!-- Report 5: Sales Performance -->
+<div class="card p-4 mb-4 border-info">
+    <h4>Report 5: Sales Performance by Category (Complex Aggregation)</h4>
+    <p class="text-muted">Multiple JOINs, GROUP BY, and aggregate functions (COUNT, SUM, AVG)</p> {% if
+    sales_performance %} <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead class="table-light">
+                <tr>
+                    <th>Category</th>
+                    <th>Total Items Sold</th>
+                    <th>Total Quantity</th>
+                    <th>Total Revenue</th>
+                    <th>Avg Item Price</th>
+                </tr>
+            </thead>
+            <tbody> {% for p in sales_performance %} <tr>
+                    <td><strong>{{ p[0] }}</strong></td>
+                    <td>{{ p[1] }} items</td>
+                    <td>{{ p[2] }} units</td>
+                    <td>₱{{ "%.2f"|format(p[3]) }}</td>
+                    <td>₱{{ "%.2f"|format(p[4]) }}</td>
+                </tr> {% endfor %} </tbody>
+        </table>
+    </div> {% else %} <div class="alert alert-info">No sales data available</div> {% endif %}
+</div> <!-- Report 6: Customer Spending Analysis -->
+<div class="card p-4 mb-4">
+    <h4>Report 6: Customer Spending Analysis (Complex Aggregation)</h4>
+    <p class="text-muted">GROUP BY analysis with multiple aggregate functions on customer orders</p> {% if
+    customer_analysis %} <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead class="table-light">
+                <tr>
+                    <th>Customer Name</th>
+                    <th>Email</th>
+                    <th>Total Orders</th>
+                    <th>Total Spent</th>
+                    <th>Avg Order Value</th>
+                </tr>
+            </thead>
+            <tbody> {% for c in customer_analysis %} <tr>
+                    <td><strong>{{ c[0] }}</strong></td>
+                    <td>{{ c[1] }}</td>
+                    <td>{{ c[2] }} orders</td>
+                    <td>₱{{ "%.2f"|format(c[3]) }}</td>
+                    <td>₱{{ "%.2f"|format(c[4]) }}</td>
+                </tr> {% endfor %} </tbody>
+        </table>
+    </div> {% else %} <div class="alert alert-info">No customer data available</div> {% endif %}
+</div> {% endblock %}
